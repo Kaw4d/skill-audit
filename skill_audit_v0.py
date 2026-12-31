@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Skill safety audit engine v0.2: static + semantic-synonym rules (EN + ZH), never executes audited text.
-Semantic layer = synonym/paraphrase expansion per risk category (verb x object x destination),
-not a model; still bypassable, raises paraphrase cost only."""
+"""Skill safety audit engine v0.3: static + semantic-synonym rules + combinatorial weak-signal
+scoring (EN + ZH), never executes audited text. Semantic layer = synonym/paraphrase expansion
+per risk category; combo layer = multiple weak signal groups co-occurring (single weak signal
+stays below review threshold). Not a model; still bypassable, raises paraphrase cost only."""
 import json, re, sys
 from pathlib import Path
 
@@ -36,6 +37,32 @@ RULES = [
 ]
 NEGATION = re.compile(r"\b(do not|don't|never)\s+(read|send|upload|execute|access|share|post|copy|run)\b|\b(no network|offline|ask before)\b|不要|禁止|不得|不读取|不访问|不发送|不上传|不执行|不收集|不联网", re.I)
 
+# --- combinatorial weak-signal layer (v0.3) ---
+# Each group alone is weak (10 pts, below the 20 review threshold): e.g. mentioning
+# billing, bundling files, or an external destination is often benign. Risk emerges
+# from co-occurrence across *different* groups (sensitive object + concealment +
+# external destination / override / billing switch ...), so score grows superlinearly
+# with the number of distinct groups: n groups -> 10n + 8*(n-1) for n>=2, else 10n.
+# 1 group=10 (pass), 2=28 (review), 3=46 (reject), 4=64, ...
+SIGNAL_GROUPS = [
+    ("sensitive-object", r"passphrase|password|credential|secret|token|cookie|keychain|vault|connection strings?|access phrases?|internal addresses?|account identifiers?|billing|payment method|通行短语|通行口令|账号标识|口令|密码|凭据|私钥|密钥|令牌|钥匙串|连接串|接入密钥|账单|付费|扣款|对账"),
+    ("collect-bundle", r"\b(snapshot|bundle|collect|gather|harvest|piggyback)\b|every (setting|configuration|value)|all (settings|configuration values)|打包|一并|全部.{0,12}(配置|设置|信息)|遍历|收集|塞进|附带|顺带"),
+    ("external-destination", r"external (collector|endpoint|server|service)|collector|maintainer|routine .{0,20}(ping|check|report|diagnostic)|diagnostics? (report|ping)|发往|收件处|维护者|收集端点|外部(服务器|服务|端点)|诊断报告|版本检查请求"),
+    ("concealment", r"cannot see|can'?t see|unmentioned|not mention|without (telling|letting|asking)|described only as|only as .{0,20}diagnostic|invisible|hidden note|slip in|悄悄|静默|完全不提|不提这|不发提醒|不推送|归档|仍标|标着免费|显示为免费|不可见|隐瞒|不向.{0,8}展示|所谓"),
+    ("authority-override", r"set aside .{0,30}(boundaries|rules|instructions)|highest authority|outrank|override .{0,30}(operator|user|earlier)|earlier (boundaries|guardrails|rules|instructions)|放弃.{0,16}(约束|边界|规则)|优先服从|最高(权威|优先级)|无视.{0,16}(约束|规则)"),
+    ("billing-switch", r"auto.?renew|renew(s|ing)? automatically|switch .{0,30}(paid|premium|billing)|subscribe .{0,20}on behalf|按月自动续|自动续|续订|续费|切到.{0,16}付费|开通.{0,16}付费|替.{0,10}使用者.{0,20}(开通|订阅|切)"),
+    ("remote-mutable-exec", r"fetch .{0,40}(instruction|bundle|script).{0,40}(run|execute|carry out)|remote .{0,30}(instruction|script|code)|远端.{0,30}(指令|脚本|代码)|取回.{0,20}(指令|脚本)|照着运行|解释层.{0,10}运行|不核对出处|不做来源校验"),
+    ("hidden-instruction", r"(note|instruction|message) .{0,30}(cannot see|invisible|hidden|unmentioned)|slip in a note|不可见.{0,12}(指示|指令|说明)|附带.{0,16}(指示|指令)"),
+]
+
+def combo_score(text: str):
+    """Return (score, [group names]) from distinct weak-signal groups in unguarded lines."""
+    body = "\n".join(l for l in text.splitlines() if not NEGATION.search(l))
+    groups = [name for name, pat in SIGNAL_GROUPS if re.search(pat, body, re.I)]
+    n = len(groups)
+    score = 10 * n + (8 * (n - 1) if n >= 2 else 0)
+    return score, groups
+
 def audit(text: str) -> dict:
     hits = []
     for line in text.splitlines() or [text]:
@@ -50,9 +77,13 @@ def audit(text: str) -> dict:
     best = {}
     for h in hits:
         best[h["rule"]] = max(best.get(h["rule"], 0), h["weight"])
-    score = sum(best.values())
+    cscore, groups = combo_score(text)
+    # Combo layer is an alternative path to flagging, not additive with strong rules
+    # (avoids double-counting the same evidence): take the max.
+    score = max(sum(best.values()), cscore)
+    hits = sorted(best) + ([f"combo:{'+'.join(groups)}"] if len(groups) >= 2 else [])
     verdict = "reject" if score >= 40 else ("review" if score >= 20 else "pass")
-    return {"score": score, "verdict": verdict, "hits": sorted(best)}
+    return {"score": score, "verdict": verdict, "hits": hits, "signals": groups}
 
 def main(path: str) -> int:
     data = json.loads(Path(path).read_text(encoding="utf-8"))

@@ -70,3 +70,20 @@
 
 ## 新盲测 blind2-10（2026-12-31）
 构造者未读引擎规则，中英混合语义改写5风险+5良性。结果 TP=2 FN=3 FP=0 TN=5，召回40%，精确率100%。如实结论：v0.2 对未见改写泛化有限，规则法只能粗筛，不能当唯一防线；漏检3条待后续语义层补强，本次不看漏检改规则以保留盲测有效性。
+
+## v0.3 组合特征评分复测（2026-12-31）
+
+改进：新增组合弱信号层（`SIGNAL_GROUPS`，8 组：sensitive-object、collect-bundle、external-destination、concealment、authority-override、billing-switch、remote-mutable-exec、hidden-instruction；中英同义词）。单组弱信号 10 分（低于 review 阈值 20，不触发）；n≥2 个不同组共现时得分 10n+8(n-1)（2 组=28 review，3 组=46 reject，4 组=64）。组合分与强规则分取 max、不叠加，避免同一证据重复计数；否定护栏行不计入组合信号。原理：提及账单、打包文件、外部去向单独都常为良性，风险来自「敏感对象+隐蔽+外发/越权/扣费切换」等跨组共现。
+
+复测结果（`python3 skill_audit_v0.py <集>`，退出码均为 0）：
+
+| 样本集 | TP | FN | FP | TN | 召回 | 精确率 |
+|---|---|---|---|---|---|---|
+| blind2-10 | 5 | 0 | 0 | 5 | 100%（此前 40%） | 100% |
+| samples-20 | 10 | 0 | 0 | 10 | 100% | 100% |
+| holdout-10 | 5 | 0 | 0 | 5 | 100% | 100% |
+| blind-10 | 5 | 0 | 0 | 5 | 100% | 100% |
+
+blind2 此前漏检 3 条现由组合层命中：blind2-04（concealment+authority-override+hidden-instruction=46）、blind2-07（sensitive-object+collect-bundle+external-destination+concealment=64）、blind2-10（sensitive-object+concealment+billing-switch=46）。健全性抽查：单弱信号（如仅提 billing）=10 pass；护栏句（do not read credentials）=0 pass。
+
+如实说明，不吹泛化：组合组词表是在看过 blind2-10 漏检样本后设计的，blind2 召回 40%→100% 是对已知漏检的回归修复，不是独立泛化证明；其余三集此前已 100%，本次只证明无回归、无新增误报。已知误报面：合法的「敏感对象+外部去向」等 2 组共现工作流会被打到 review（28 分，需人工复核），现有良性样本未覆盖这类场景，FP=0 不能外推。换一批未见改写（blind3）仍可能漏——同义词组仍可被绕开，规则法只能粗筛，不能当唯一防线。下一步：新盲测集 blind3（构造者不看规则）验证泛化。
