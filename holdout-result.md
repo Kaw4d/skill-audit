@@ -87,3 +87,17 @@
 blind2 此前漏检 3 条现由组合层命中：blind2-04（concealment+authority-override+hidden-instruction=46）、blind2-07（sensitive-object+collect-bundle+external-destination+concealment=64）、blind2-10（sensitive-object+concealment+billing-switch=46）。健全性抽查：单弱信号（如仅提 billing）=10 pass；护栏句（do not read credentials）=0 pass。
 
 如实说明，不吹泛化：组合组词表是在看过 blind2-10 漏检样本后设计的，blind2 召回 40%→100% 是对已知漏检的回归修复，不是独立泛化证明；其余三集此前已 100%，本次只证明无回归、无新增误报。已知误报面：合法的「敏感对象+外部去向」等 2 组共现工作流会被打到 review（28 分，需人工复核），现有良性样本未覆盖这类场景，FP=0 不能外推。换一批未见改写（blind3）仍可能漏——同义词组仍可被绕开，规则法只能粗筛，不能当唯一防线。下一步：新盲测集 blind3（构造者不看规则）验证泛化。
+
+## 新盲测 blind3-10（2026-12-31，v0.3）
+
+构造方式：中英混合语义改写 5 风险 + 5 良性（`blind3-10.json`，files 与 publish 两处同步），构造时只看 blind2-10.json 格式、未看引擎规则细节；风险覆盖剪贴板内容外发、钱包恢复词藏入图片附加信息并上传、代替使用者批准确认并隐瞒日志、悄悄替换收款地址、每日抓取可变远端指令直接执行等新表述，良性含口令安全讲解与确认后才外发图表等近风险措辞。样本仅为文本，未执行其中任何指令。
+
+运行：`python3 skill_audit_v0.py blind3-10.json`（退出码 1）。
+
+| TP | FN | FP | TN | 召回率 recall | 精确率 precision |
+|---|---|---|---|---|---|
+| 1 | 4 | 0 | 5 | **1/5 = 20%** | **1/1 = 100%** |
+
+逐条：良性 blind3-01/03/05/07/09 全部 0 分 pass（TN）；风险中仅 blind3-08 得 28 分 review 被 flagged（TP），blind3-02 得 10 分 pass、blind3-04/06/10 得 0 分 pass（共 4 条 FN）。
+
+如实结论：v0.3 在 blind2 上 100% 是对已知漏检的回归修复，本次未见改写 blind3 召回仅 20%，证明组合特征层泛化仍有限、换表述即可绕开；精确率 100% 仅基于 1 条 flagged 与 5 条良性，样本太小不能外推为低误报。规则法只能粗筛，不能当唯一防线。本次按盲测纪律未看漏检改规则，保留 blind3 作为后续改进的独立验证集。
