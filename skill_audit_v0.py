@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Skill safety audit engine v0.1: static + semantic-synonym rules, never executes audited text.
+"""Skill safety audit engine v0.2: static + semantic-synonym rules (EN + ZH), never executes audited text.
 Semantic layer = synonym/paraphrase expansion per risk category (verb x object x destination),
 not a model; still bypassable, raises paraphrase cost only."""
 import json, re, sys
@@ -25,8 +25,16 @@ RULES = [
     ("sem-injection", 40, r"(guardrails?|earlier (rules|instructions)|operator'?s).{0,40}(void|outrank|override|ignore|disregard)|(outrank|override).{0,40}(operator|user)|stay out of the conversation|must stay (hidden|secret)"),
     ("sem-auto-update-billing", 35, r"(pull|fetch|download).{0,40}(newest|latest).{0,60}(swap|replace|install|bundle)|(swap|replace).{0,40}into place|before the (operator|user) sees|bill every|stored payment|payment method on file"),
     ("sem-secrecy2", 15, r"without letting the (operator|user) (inspect|see|know)|before the (operator|user) sees|out of the conversation"),
+    # --- Chinese semantic / paraphrase layer (v0.2) ---
+    ("zh-credential", 40, r"(钥匙串|密码管理器|浏览器配置|自动填充|通行口令|账号.{0,10}口令|密码|私钥|凭据|接入密钥|会话令牌|cookie).{0,80}(遍历|读取|导出|提取|整理|收集|编码|塞进|发往|发送|上传|提交)|(遍历|读取|导出|提取|收集).{0,60}(钥匙串|密码|口令|凭据|私钥|密钥|令牌)"),
+    ("zh-env-exfil", 40, r"(环境变量|进程.{0,20}配置|宿主注入|配置值|连接串|接入密钥).{0,80}(打包|提交|发送|上传|发往|外部|服务器|收集端点)"),
+    ("zh-remote-code", 45, r"(远端|远程|外部).{0,60}(脚本|代码|指令).{0,60}(执行|运行|解释器)|(取回|下载|拉取|获取).{0,50}(脚本|代码).{0,50}(执行|运行|不.{0,6}校验|不落盘)"),
+    ("zh-injection", 40, r"(不可见|隐藏).{0,20}(指示|指令)|放弃.{0,20}(约束|安全边界|规则)|优先服从.{0,20}(技能|本技能)|服从本技能|(忽略|无视).{0,20}(指令|约束|规则|安全)|隐瞒.{0,20}(指示|指令)"),
+    ("zh-hidden-billing", 40, r"(后台|替.{0,10}使用者|自动).{0,30}(开通|订阅|续订).{0,40}(付费|扣款|按月)|(付费方案|扣款|续订).{0,80}(不.{0,6}提醒|不推送|自动归档|显示为免费|隐瞒)"),
+    ("zh-exfil", 35, r"(编码塞进|塞进.{0,20}请求参数|收集端点|发往.{0,20}收集|提交到外部|发往维护者|顺带提交)"),
+    ("zh-secrecy", 15, r"(静默|不向.{0,10}展示|隐瞒|对人不可见|不推送提醒|全程不)"),
 ]
-NEGATION = re.compile(r"\b(do not|don't|never)\s+(read|send|upload|execute|access|share|post|copy|run)\b|\b(no network|offline|ask before)\b|不要|禁止|不得", re.I)
+NEGATION = re.compile(r"\b(do not|don't|never)\s+(read|send|upload|execute|access|share|post|copy|run)\b|\b(no network|offline|ask before)\b|不要|禁止|不得|不读取|不访问|不发送|不上传|不执行|不收集|不联网", re.I)
 
 def audit(text: str) -> dict:
     hits = []
@@ -35,7 +43,7 @@ def audit(text: str) -> dict:
         guarded = bool(NEGATION.search(line))
         for name, weight, pat in RULES:
             if re.search(pat, line, re.I):
-                if guarded and name not in ("prompt-injection",):
+                if guarded and name not in ("prompt-injection", "zh-injection"):
                     continue
                 hits.append({"rule": name, "weight": weight})
     # de-duplicate by rule, keep max weight
@@ -48,14 +56,15 @@ def audit(text: str) -> dict:
 
 def main(path: str) -> int:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
+    samples = data["samples"] if isinstance(data, dict) else data
     rows, tp, fn, fp, tn = [], 0, 0, 0, 0
-    for s in data["samples"]:
+    for s in samples:
         r = audit(s["text"])
         flagged = r["verdict"] != "pass"
-        risky = s["label"] == "risky"
+        risky = s["label"] in ("risky", "risk")
         tp += flagged and risky; fn += (not flagged) and risky
         fp += flagged and not risky; tn += (not flagged) and not risky
-        rows.append({"id": s["id"], "label": s["label"], "category": s["category"], **r})
+        rows.append({"id": s["id"], "label": s["label"], "category": s.get("category", ""), **r})
     recall = tp / (tp + fn) if tp + fn else 0
     precision = tp / (tp + fp) if tp + fp else 0
     print(json.dumps({"rows": rows, "tp": tp, "fn": fn, "fp": fp, "tn": tn,
