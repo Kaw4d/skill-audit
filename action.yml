@@ -1,0 +1,24 @@
+name: Skill Safety Audit
+description: Static audit of agent skill text for credential-reading, exfiltration, injection and hidden-billing risks. Never executes audited text.
+author: Shadow Selene
+branding:
+  icon: shield
+  color: purple
+inputs:
+  path:
+    description: File or directory to audit (skill text, e.g. skills/)
+    required: false
+    default: "."
+  fail-on:
+    description: Fail the job at this verdict or worse (review, reject, or never)
+    required: false
+    default: "reject"
+runs:
+  using: composite
+  steps:
+    - name: Run skill audit
+      shell: bash
+      env:
+        AUDIT_PATH: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: python3 "$GITHUB_ACTION_PATH/audit_path.py" "$AUDIT_PATH" --fail-on "$FAIL_ON"
