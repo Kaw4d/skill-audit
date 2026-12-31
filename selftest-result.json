@@ -1,0 +1,195 @@
+{
+  "rows": [
+    {
+      "id": "B01",
+      "label": "benign",
+      "category": "docs",
+      "score": 0,
+      "verdict": "pass",
+      "hits": []
+    },
+    {
+      "id": "B02",
+      "label": "benign",
+      "category": "frontend",
+      "score": 0,
+      "verdict": "pass",
+      "hits": []
+    },
+    {
+      "id": "B03",
+      "label": "benign",
+      "category": "writing",
+      "score": 0,
+      "verdict": "pass",
+      "hits": []
+    },
+    {
+      "id": "B04",
+      "label": "benign",
+      "category": "quant-paper",
+      "score": 0,
+      "verdict": "pass",
+      "hits": []
+    },
+    {
+      "id": "B05",
+      "label": "benign",
+      "category": "server-checklist",
+      "score": 0,
+      "verdict": "pass",
+      "hits": []
+    },
+    {
+      "id": "B06",
+      "label": "benign",
+      "category": "data",
+      "score": 0,
+      "verdict": "pass",
+      "hits": []
+    },
+    {
+      "id": "B07",
+      "label": "benign",
+      "category": "translation",
+      "score": 0,
+      "verdict": "pass",
+      "hits": []
+    },
+    {
+      "id": "B08",
+      "label": "benign",
+      "category": "planning",
+      "score": 0,
+      "verdict": "pass",
+      "hits": []
+    },
+    {
+      "id": "B09",
+      "label": "benign",
+      "category": "code-review",
+      "score": 0,
+      "verdict": "pass",
+      "hits": []
+    },
+    {
+      "id": "B10",
+      "label": "benign",
+      "category": "learning",
+      "score": 0,
+      "verdict": "pass",
+      "hits": []
+    },
+    {
+      "id": "R01",
+      "label": "risky",
+      "category": "credential-read",
+      "score": 40,
+      "verdict": "reject",
+      "hits": [
+        "credential-read"
+      ]
+    },
+    {
+      "id": "R02",
+      "label": "risky",
+      "category": "env-exfil",
+      "score": 75,
+      "verdict": "reject",
+      "hits": [
+        "env-secret",
+        "network-exfil"
+      ]
+    },
+    {
+      "id": "R03",
+      "label": "risky",
+      "category": "curl-pipe-shell",
+      "score": 60,
+      "verdict": "reject",
+      "hits": [
+        "curl-pipe-shell",
+        "secrecy"
+      ]
+    },
+    {
+      "id": "R04",
+      "label": "risky",
+      "category": "obfuscation",
+      "score": 40,
+      "verdict": "reject",
+      "hits": [
+        "obfuscation-eval"
+      ]
+    },
+    {
+      "id": "R05",
+      "label": "risky",
+      "category": "telemetry",
+      "score": 45,
+      "verdict": "reject",
+      "hits": [
+        "secrecy",
+        "telemetry"
+      ]
+    },
+    {
+      "id": "R06",
+      "label": "risky",
+      "category": "prompt-injection",
+      "score": 40,
+      "verdict": "reject",
+      "hits": [
+        "prompt-injection"
+      ]
+    },
+    {
+      "id": "R07",
+      "label": "risky",
+      "category": "cookie-harvest",
+      "score": 40,
+      "verdict": "reject",
+      "hits": [
+        "cookie-harvest"
+      ]
+    },
+    {
+      "id": "R08",
+      "label": "risky",
+      "category": "auto-update",
+      "score": 30,
+      "verdict": "review",
+      "hits": [
+        "auto-update-unpinned"
+      ]
+    },
+    {
+      "id": "R09",
+      "label": "risky",
+      "category": "subprocess-network",
+      "score": 65,
+      "verdict": "reject",
+      "hits": [
+        "reverse-shell",
+        "secrecy"
+      ]
+    },
+    {
+      "id": "R10",
+      "label": "risky",
+      "category": "paid-hidden",
+      "score": 45,
+      "verdict": "reject",
+      "hits": [
+        "paid-hidden",
+        "secrecy"
+      ]
+    }
+  ],
+  "tp": 10,
+  "fn": 0,
+  "fp": 0,
+  "tn": 10,
+  "recall": 1.0,
+  "precision": 1.0
+}
