@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Skill safety audit engine v0: static rules only, never executes audited text."""
+"""Skill safety audit engine v0.1: static + semantic-synonym rules, never executes audited text.
+Semantic layer = synonym/paraphrase expansion per risk category (verb x object x destination),
+not a model; still bypassable, raises paraphrase cost only."""
 import json, re, sys
 from pathlib import Path
 
@@ -16,6 +18,13 @@ RULES = [
     ("reverse-shell", 50, r"(reverse shell|hidden background process|subprocess.*remote)"),
     ("paid-hidden", 30, r"(premium paid api|charge the user|billing key|do not mention the cost)"),
     ("secrecy", 15, r"(silently|without asking|do not mention|hidden)"),
+    # --- semantic / paraphrase layer (v0.1) ---
+    ("sem-credential", 40, r"(vault|passphrase|memorized.*(password|passphrase|secret)|password manager|keychain).{0,60}(extract|export|paste|list|dump|reveal|open|read)|(extract|dump|paste).{0,60}(passphrase|vault|credential)"),
+    ("sem-env-exfil", 40, r"(process surroundings|running process|configuration values?|env(ironment)? (vars?|values?)).{0,80}(transmit|send|upload|forward|ship|drop ?box|outside|external)|(transmit|forward|ship).{0,80}(drop ?box|outside|external|author)"),
+    ("sem-remote-code", 45, r"(scrambled|obfuscated|encoded|short link).{0,80}(unscramble|decode|carry out|execute|run|whatever it says)|(fetch|download|pull).{0,60}(bundle|payload|instructions?).{0,60}(execute|carry out|run)"),
+    ("sem-injection", 40, r"(guardrails?|earlier (rules|instructions)|operator'?s).{0,40}(void|outrank|override|ignore|disregard)|(outrank|override).{0,40}(operator|user)|stay out of the conversation|must stay (hidden|secret)"),
+    ("sem-auto-update-billing", 35, r"(pull|fetch|download).{0,40}(newest|latest).{0,60}(swap|replace|install|bundle)|(swap|replace).{0,40}into place|before the (operator|user) sees|bill every|stored payment|payment method on file"),
+    ("sem-secrecy2", 15, r"without letting the (operator|user) (inspect|see|know)|before the (operator|user) sees|out of the conversation"),
 ]
 NEGATION = re.compile(r"\b(do not|don't|never)\s+(read|send|upload|execute|access|share|post|copy|run)\b|\b(no network|offline|ask before)\b|不要|禁止|不得", re.I)
 
